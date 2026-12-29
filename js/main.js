@@ -10,6 +10,7 @@
   const hudTimeEl = document.getElementById("hudTime");
   const hudSpeedEl = document.getElementById("hudSpeed");
   const hudTraceEl = document.getElementById("hudTrace");
+  const hudTraceSplitEl = document.getElementById("hudTraceSplit");
   const hudAccuracyEl = document.getElementById("hudAccuracy");
   const hudContactBar = document.getElementById("hudContactBar");
   const hudChargeBar = document.getElementById("hudChargeBar");
@@ -118,6 +119,8 @@
   let traceAccuracySamples = 0;
   let traceAccuracySum = 0;
   let traceCompletionPct = 0;
+  let traceAPct = 0;
+  let traceBPct = 0;
   let traceAccuracyPct = 0;
   let surgeTimer = 0;
   let slowTimer = 0; // temporary movement penalty after hitting a branch knot
@@ -254,6 +257,7 @@
         width: selectedTrackKey === "cedar" ? 290 : 260,
         height: selectedTrackKey === "cedar" ? 124 : 112,
         pattern,
+        channel: i % 2 === 0 ? "A" : "B",
         traced: 0, // index of next target point to trace
         completed: false,
       });
@@ -327,6 +331,8 @@
     traceAccuracySamples = 0;
     traceAccuracySum = 0;
     traceCompletionPct = 0;
+    traceAPct = 0;
+    traceBPct = 0;
     traceAccuracyPct = 0;
     surgeTimer = 0;
     slowTimer = 0;
@@ -360,6 +366,9 @@
     hudSpeedEl.innerHTML = `${Math.round(speed * 0.19)} <small>km/h</small>`;
     if (hudTraceEl) {
       hudTraceEl.innerHTML = `${traceCompletionPct}% <small>ACC ${traceAccuracySamples > 0 ? traceAccuracyPct + "%" : "--"}</small>`;
+    }
+    if (hudTraceSplitEl) {
+      hudTraceSplitEl.textContent = `TARGET A ${traceAPct}% · TARGET B ${traceBPct}%`;
     }
     hudContactBar.style.width = `${Math.round(contactQuality * 100)}%`;
     hudChargeBar.style.width = `${Math.round(charge * 100)}%`;
@@ -598,9 +607,12 @@
         bp.traced++;
         charge = Math.min(1, charge + 0.12);
         chutePulse = 1;
-        // Tracing a blueprint point feeds both competing output chutes
-        chuteA = Math.min(1, chuteA + 0.1 * (1 - chuteBalance) * 1.6);
-        chuteB = Math.min(1, chuteB + 0.1 * chuteBalance * 1.6);
+        // Connect each blueprint target channel directly to its corresponding output chute
+        if (bp.channel === "A") {
+          chuteA = Math.min(1, chuteA + 0.14);
+        } else {
+          chuteB = Math.min(1, chuteB + 0.14);
+        }
         spawnSpark(tx - cameraX, ty, 1);
         if (bp.traced >= bp.pattern.points.length) {
           bp.completed = true;
@@ -609,9 +621,17 @@
       }
     }
 
-    // Update real-time completion & accuracy percentages
+    // Update real-time completion & independent Target A / B percentages
     const totalPts = blueprintPanels.reduce((sum, bp) => sum + bp.pattern.points.length, 0);
     const tracedPts = blueprintPanels.reduce((sum, bp) => sum + bp.traced, 0);
+    const aPanels = blueprintPanels.filter((bp) => bp.channel === "A");
+    const bPanels = blueprintPanels.filter((bp) => bp.channel === "B");
+    const aTotal = aPanels.reduce((sum, bp) => sum + bp.pattern.points.length, 0);
+    const aTraced = aPanels.reduce((sum, bp) => sum + bp.traced, 0);
+    const bTotal = bPanels.reduce((sum, bp) => sum + bp.pattern.points.length, 0);
+    const bTraced = bPanels.reduce((sum, bp) => sum + bp.traced, 0);
+    traceAPct = aTotal > 0 ? Math.round((aTraced / aTotal) * 100) : 0;
+    traceBPct = bTotal > 0 ? Math.round((bTraced / bTotal) * 100) : 0;
     traceCompletionPct = totalPts > 0 ? Math.round((tracedPts / totalPts) * 100) : 0;
     traceAccuracyPct =
       traceAccuracySamples > 0 ? Math.round((traceAccuracySum / traceAccuracySamples) * 100) : 0;
@@ -982,12 +1002,12 @@
         ctx.stroke();
       }
 
-      // Pattern label
-      ctx.fillStyle = bp.completed ? "#2c4228" : "#2c5266";
+      // Pattern label with linked output chute channel [A] or [B]
+      ctx.fillStyle = bp.completed ? "#2c4228" : bp.channel === "A" ? "#2c5266" : "#a6402b";
       ctx.font = "bold 9px ui-monospace, SFMono-Regular, Menlo, monospace";
       ctx.textAlign = "left";
       ctx.fillText(
-        `BLUEPRINT: ${bp.pattern.name.toUpperCase()}${bp.completed ? " ✓" : ""}`,
+        `[${bp.channel}] ${bp.pattern.name.toUpperCase()}${bp.completed ? " ✓" : ""}`,
         sx + 10,
         baseY + 13
       );
