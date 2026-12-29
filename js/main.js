@@ -89,6 +89,7 @@
   let distance = 0;
   let speed = 0;
   let armTrim = 0; // player adjusts pantograph reach offset
+  let armTrimVel = 0; // smooth vertical arm velocity
   let armHeight = 112;
   let charge = 0.55;
   let contactQuality = 1;
@@ -198,6 +199,7 @@
     distance = 0;
     speed = 0;
     armTrim = 0;
+    armTrimVel = 0;
     armHeight = wireHeightAboveGround(0);
     charge = 0.6;
     contactQuality = 1;
@@ -281,11 +283,23 @@
 
     raceTime += dt;
 
-    // Player pantograph trim adjustment
-    const trimSpeed = 95;
-    if (keys.left) armTrim -= trimSpeed * dt;
-    if (keys.right) armTrim += trimSpeed * dt;
-    armTrim = Math.max(-44, Math.min(44, armTrim));
+    // Smooth vertical pantograph trim movement with damping & boundary collision
+    const trimAccel = 460;
+    const trimInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
+    armTrimVel += trimInput * trimAccel * dt;
+    armTrimVel *= Math.pow(0.06, dt); // responsive damping
+    armTrim += armTrimVel * dt;
+
+    // Boundary collision on pantograph trim (keep collector inside playable envelope)
+    const minTrim = -44;
+    const maxTrim = 44;
+    if (armTrim < minTrim) {
+      armTrim = minTrim;
+      armTrimVel = Math.max(0, armTrimVel);
+    } else if (armTrim > maxTrim) {
+      armTrim = maxTrim;
+      armTrimVel = Math.min(0, armTrimVel);
+    }
 
     // Surge boost
     if (keys.space && charge > 0.28 && surgeTimer <= 0) {
@@ -294,10 +308,13 @@
     }
     if (surgeTimer > 0) surgeTimer = Math.max(0, surgeTimer - dt);
 
-    // Wire contact calculation
+    // Wire contact calculation + vertical screen boundary clamp
     const targetWire = wireHeightAboveGround(distance);
-    const desiredArm = targetWire + armTrim;
-    armHeight += (desiredArm - armHeight) * Math.min(1, dt * 11);
+    const groundYNow = trackGroundY(distance);
+    const maxSafeArm = Math.max(36, groundYNow - 56); // keep shoe below top edge
+    const desiredArm = Math.max(28, Math.min(maxSafeArm, targetWire + armTrim));
+    armHeight += (desiredArm - armHeight) * Math.min(1, dt * 12);
+    armHeight = Math.max(28, Math.min(maxSafeArm, armHeight));
 
     const error = Math.abs(armHeight - targetWire);
     contactQuality = Math.max(0, Math.min(1, 1 - error / 42));
@@ -311,17 +328,26 @@
       charge = Math.max(0, charge - dt * 0.08);
     }
 
-    // Tram longitudinal physics
+    // Smooth horizontal movement with responsive acceleration & braking
     const slope = Math.sin(trackSlopeAngle(distance));
     const maxSpeed = surgeTimer > 0 ? 540 : 410;
-    const accel = keys.up ? (260 + 210 * contactQuality + (surgeTimer > 0 ? 220 : 0)) : 0;
-    const brake = keys.down ? 360 : 0;
+    const accel = keys.up ? (290 + 210 * contactQuality + (surgeTimer > 0 ? 220 : 0)) : 0;
+    const brake = keys.down ? 380 : 0;
 
     speed += (accel - brake - slope * 135) * dt;
     speed *= Math.pow(0.84, dt);
     speed = Math.max(0, Math.min(maxSpeed, speed));
 
     distance += speed * dt;
+
+    // Horizontal playable track boundary collision
+    const finishDistance = track.length * track.laps;
+    if (distance < 0) {
+      distance = 0;
+      speed = 0;
+    } else if (distance > finishDistance) {
+      distance = finishDistance;
+    }
 
     // Sparks at contact shoe when moving fast
     if (speed > 120 && contactQuality > 0.72 && Math.random() < 0.38) {
