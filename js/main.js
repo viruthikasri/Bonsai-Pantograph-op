@@ -18,7 +18,9 @@
   const pauseOverlay = document.getElementById("pauseOverlay");
   const finishOverlay = document.getElementById("finishOverlay");
   const finalTimeEl = document.getElementById("finalTime");
+  const finalAccuracyEl = document.getElementById("finalAccuracy");
   const finalContactEl = document.getElementById("finalContact");
+  const finalScoreEl = document.getElementById("finalScore");
 
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
@@ -484,14 +486,25 @@
       if (s.life <= 0) sparks.splice(i, 1);
     }
 
-    // Lap tracking
+    // Lap tracking & score calculation based on speed + tracing accuracy
     const currentLap = Math.floor(distance / track.length) + 1;
     if (currentLap > lap) {
       lap = currentLap;
       if (lap > track.laps) {
+        const parTime = (track.length * track.laps) / 260;
+        const speedScore = Math.max(0, Math.round((parTime / Math.max(1, raceTime)) * 1200));
+        const accuracyScore = traceAccuracyPct * 15;
+        const completionScore = traceCompletionPct * 10 + (traceCompletionPct === 100 ? 500 : 0);
+        const totalScore = speedScore + accuracyScore + completionScore;
+
         finalTimeEl.textContent = formatTime(raceTime);
-        const avgContact = contactSamples > 0 ? Math.round((contactSum / contactSamples) * 100) : 100;
-        finalContactEl.textContent = `${avgContact}%`;
+        if (finalAccuracyEl) {
+          finalAccuracyEl.textContent = `${traceAccuracySamples > 0 ? traceAccuracyPct : 0}%`;
+        }
+        finalContactEl.textContent = `${traceCompletionPct}%`;
+        if (finalScoreEl) {
+          finalScoreEl.textContent = totalScore.toLocaleString();
+        }
         setState("finished");
       }
     }
