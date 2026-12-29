@@ -52,30 +52,33 @@
       wireAmp: 22,
       wireFreq: 3.5,
       trees: 14,
+      timeLimit: 120,
       accent: "#4f6d45",
     },
     cedar: {
       name: "Cedar Ridge",
       laps: 3,
       length: 4200,
-      hillAmp: 74,
-      hillFreq: 3,
+      hillAmp: 86,
+      hillFreq: 3.5,
       wireBase: 116,
-      wireAmp: 30,
-      wireFreq: 4.5,
-      trees: 18,
+      wireAmp: 34,
+      wireFreq: 5,
+      trees: 20,
+      timeLimit: 72,
       accent: "#2c4228",
     },
     bamboo: {
       name: "Bamboo Rush",
       laps: 4,
       length: 3900,
-      hillAmp: 58,
+      hillAmp: 64,
       hillFreq: 4,
       wireBase: 108,
-      wireAmp: 36,
+      wireAmp: 38,
       wireFreq: 6,
       trees: 22,
+      timeLimit: 80,
       accent: "#5b7d42",
     },
   };
@@ -265,7 +268,7 @@
 
     // Overgrowing branch knot obstacles across the track
     branchKnots.length = 0;
-    const knotCount = selectedTrackKey === "cedar" ? 9 : 4 + Math.floor(track.trees / 6);
+    const knotCount = selectedTrackKey === "cedar" ? 13 : 4 + Math.floor(track.trees / 6);
     for (let i = 0; i < knotCount; i++) {
       branchKnots.push({
         x: ((i + 0.55) / knotCount) * track.length,
@@ -362,7 +365,9 @@
   function updateHUD() {
     const track = TRACKS[selectedTrackKey];
     hudLapEl.textContent = `${Math.min(lap, track.laps)} / ${track.laps}`;
-    hudTimeEl.textContent = formatTime(raceTime);
+    const remaining = Math.max(0, track.timeLimit - raceTime);
+    hudTimeEl.textContent = formatTime(remaining);
+    hudTimeEl.style.color = remaining <= 15 ? "#c8553d" : "#23201b";
     hudSpeedEl.innerHTML = `${Math.round(speed * 0.19)} <small>km/h</small>`;
     if (hudTraceEl) {
       hudTraceEl.innerHTML = `${traceCompletionPct}% <small>ACC ${traceAccuracySamples > 0 ? traceAccuracyPct + "%" : "--"}</small>`;
@@ -643,6 +648,26 @@
       s.y += s.vy * dt;
       s.life -= dt;
       if (s.life <= 0) sparks.splice(i, 1);
+    }
+
+    // Countdown warning & strict time limit check
+    const remainingTime = Math.max(0, track.timeLimit - raceTime);
+    if (remainingTime <= 0) {
+      finalTimeEl.textContent = "00:00.0";
+      if (finalAccuracyEl) {
+        finalAccuracyEl.textContent = `${traceAccuracySamples > 0 ? traceAccuracyPct : 0}%`;
+      }
+      finalContactEl.textContent = `${traceCompletionPct}%`;
+      if (finalScoreEl) {
+        const partialScore = traceAccuracyPct * 10 + traceCompletionPct * 8;
+        finalScoreEl.textContent = partialScore.toLocaleString();
+      }
+      if (finalObjectivesEl) {
+        finalObjectivesEl.innerHTML =
+          `<div style="font-size:0.84rem;margin-bottom:14px;color:#c8553d;font-weight:700;">TIME EXPIRED — Try a faster run!</div>`;
+      }
+      setState("finished");
+      return;
     }
 
     // Lap tracking & score calculation based on speed + tracing accuracy
