@@ -9,6 +9,8 @@
   const hudLapEl = document.getElementById("hudLap");
   const hudTimeEl = document.getElementById("hudTime");
   const hudSpeedEl = document.getElementById("hudSpeed");
+  const hudTraceEl = document.getElementById("hudTrace");
+  const hudAccuracyEl = document.getElementById("hudAccuracy");
   const hudContactBar = document.getElementById("hudContactBar");
   const hudChargeBar = document.getElementById("hudChargeBar");
 
@@ -73,7 +75,7 @@
   let height = 720;
   let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
-  // Input state
+  // Input state (keyboard + mouse)
   const keys = {
     up: false,
     down: false,
@@ -81,6 +83,8 @@
     right: false,
     space: false,
   };
+  let mouseActive = false;
+  let mouseY = 0;
 
   // Game variables
   let worldTime = 0;
@@ -95,6 +99,10 @@
   let contactQuality = 1;
   let contactSamples = 0;
   let contactSum = 0;
+  let traceAccuracySamples = 0;
+  let traceAccuracySum = 0;
+  let traceCompletionPct = 0;
+  let traceAccuracyPct = 0;
   let surgeTimer = 0;
   let cameraX = 0;
 
@@ -255,6 +263,10 @@
     contactQuality = 1;
     contactSamples = 0;
     contactSum = 0;
+    traceAccuracySamples = 0;
+    traceAccuracySum = 0;
+    traceCompletionPct = 0;
+    traceAccuracyPct = 0;
     surgeTimer = 0;
     sparks.length = 0;
     cameraX = 0;
@@ -283,6 +295,9 @@
     hudLapEl.textContent = `${Math.min(lap, track.laps)} / ${track.laps}`;
     hudTimeEl.textContent = formatTime(raceTime);
     hudSpeedEl.innerHTML = `${Math.round(speed * 0.19)} <small>km/h</small>`;
+    if (hudTraceEl) {
+      hudTraceEl.innerHTML = `${traceCompletionPct}% <small>ACC ${traceAccuracySamples > 0 ? traceAccuracyPct + "%" : "--"}</small>`;
+    }
     hudContactBar.style.width = `${Math.round(contactQuality * 100)}%`;
     hudChargeBar.style.width = `${Math.round(charge * 100)}%`;
   }
@@ -333,10 +348,20 @@
 
     raceTime += dt;
 
-    // Smooth vertical pantograph trim movement with damping & boundary collision
+    // Smooth vertical pantograph trim movement (keyboard + mouse)
     const trimAccel = 460;
     const trimInput = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
-    armTrimVel += trimInput * trimAccel * dt;
+    if (trimInput !== 0) {
+      mouseActive = false; // keyboard takes priority when pressed
+      armTrimVel += trimInput * trimAccel * dt;
+    } else if (mouseActive) {
+      // Guide pantograph collector toward mouse Y position
+      const groundYForMouse = trackGroundY(distance);
+      const wireYNow = wireHeightAboveGround(distance);
+      const desiredArmFromMouse = groundYForMouse - 36 - mouseY;
+      const targetTrim = Math.max(-44, Math.min(44, desiredArmFromMouse - wireYNow));
+      armTrimVel += (targetTrim - armTrim) * 14 * dt;
+    }
     armTrimVel *= Math.pow(0.06, dt); // responsive damping
     armTrim += armTrimVel * dt;
 
@@ -423,7 +448,16 @@
 
       const dx = shoeWorldX - tx;
       const dy = shoeY - ty;
-      if (dx * dx + dy * dy < 38 * 38) {
+      const dist = Math.hypot(dx, dy);
+
+      // Accumulate real-time tracing accuracy when inside the blueprint panel horizontally
+      if (shoeWorldX >= panelStart && shoeWorldX <= panelStart + bp.width) {
+        const segAccuracy = Math.max(0, Math.min(1, 1 - Math.abs(dy) / 88));
+        traceAccuracySamples++;
+        traceAccuracySum += segAccuracy;
+      }
+
+      if (dist < 38) {
         bp.traced++;
         charge = Math.min(1, charge + 0.12);
         spawnSpark(tx - cameraX, ty, 1);
@@ -433,6 +467,13 @@
         }
       }
     }
+
+    // Update real-time completion & accuracy percentages
+    const totalPts = blueprintPanels.reduce((sum, bp) => sum + bp.pattern.points.length, 0);
+    const tracedPts = blueprintPanels.reduce((sum, bp) => sum + bp.traced, 0);
+    traceCompletionPct = totalPts > 0 ? Math.round((tracedPts / totalPts) * 100) : 0;
+    traceAccuracyPct =
+      traceAccuracySamples > 0 ? Math.round((traceAccuracySum / traceAccuracySamples) * 100) : 0;
 
     // Update sparks
     for (let i = sparks.length - 1; i >= 0; i--) {
@@ -1265,8 +1306,22 @@
     requestAnimationFrame(loop);
   }
 
-  // Event listeners
+  // Event listeners (keyboard + mouse)
   window.addEventListener("resize", resize);
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (state !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    mouseY = e.clientY - rect.top;
+    mouseActive = true;
+  });
+
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state !== "playing") return;
+    const rect = canvas.getBoundingClientRect();
+    mouseY = e.clientY - rect.top;
+    mouseActive = true;
+  });
 
   window.addEventListener("keydown", (e) => {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
