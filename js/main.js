@@ -19,6 +19,7 @@
   const chuteLeftBtn = document.getElementById("chuteLeftBtn");
   const chuteRightBtn = document.getElementById("chuteRightBtn");
   const supplyAlertEl = document.getElementById("supplyAlert");
+  const tutorialBannerEl = document.getElementById("tutorialBanner");
 
   const titleOverlay = document.getElementById("titleOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
@@ -119,6 +120,7 @@
   let traceAccuracyPct = 0;
   let surgeTimer = 0;
   let slowTimer = 0; // temporary movement penalty after hitting a branch knot
+  let tutorialStep = 0; // Level 1 tutorial: 0=move, 1=trace, 2=balance, 3=done
   let cameraX = 0;
 
   // Ambient particles & environment props
@@ -299,6 +301,7 @@
     traceAccuracyPct = 0;
     surgeTimer = 0;
     slowTimer = 0;
+    tutorialStep = selectedTrackKey === "garden" ? 0 : 3;
     sparks.length = 0;
     cameraX = 0;
     seedScene();
@@ -359,6 +362,21 @@
         supplyAlertEl.classList.add("excess");
       } else {
         supplyAlertEl.classList.add("hidden");
+      }
+    }
+
+    // Level 1 (Garden Loop) interactive tutorial instructions
+    if (tutorialBannerEl) {
+      if (state !== "playing" || selectedTrackKey !== "garden" || tutorialStep >= 3) {
+        tutorialBannerEl.classList.add("hidden");
+      } else {
+        const messages = [
+          "LEVEL 1 · MOVE: Hold W / ↑ to throttle, S / ↓ to brake past branch knots.",
+          "LEVEL 1 · TRACE: Move your Mouse or press A / D to guide the pantograph through Blueprint targets.",
+          "LEVEL 1 · BALANCE: Keep Chute A & B fed using Q / E or the A / B buttons.",
+        ];
+        tutorialBannerEl.textContent = messages[tutorialStep];
+        tutorialBannerEl.classList.remove("hidden");
       }
     }
   }
@@ -598,6 +616,15 @@
           finalScoreEl.textContent = totalScore.toLocaleString();
         }
         setState("finished");
+      }
+    }
+
+    // Advance Level 1 tutorial steps as the player learns
+    if (selectedTrackKey === "garden" && tutorialStep < 3) {
+      if (tutorialStep === 0 && distance > 180) tutorialStep = 1;
+      else if (tutorialStep === 1 && traceCompletionPct > 0) tutorialStep = 2;
+      else if (tutorialStep === 2 && (Math.abs(chuteBalance - 0.5) > 0.08 || raceTime > 20)) {
+        tutorialStep = 3;
       }
     }
 
