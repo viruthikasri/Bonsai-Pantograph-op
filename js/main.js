@@ -30,6 +30,8 @@
   const instructionsOverlay = document.getElementById("instructionsOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const finishOverlay = document.getElementById("finishOverlay");
+  const finishEyebrowEl = document.getElementById("finishEyebrow");
+  const finishTitleEl = document.getElementById("finishTitle");
   const finalTimeEl = document.getElementById("finalTime");
   const finalAccuracyEl = document.getElementById("finalAccuracy");
   const finalContactEl = document.getElementById("finalContact");
@@ -739,9 +741,11 @@
       if (s.life <= 0) sparks.splice(i, 1);
     }
 
-    // Countdown warning & strict time limit check
+    // Countdown warning & strict time limit check (Failure condition)
     const remainingTime = Math.max(0, track.timeLimit - raceTime);
     if (remainingTime <= 0) {
+      if (finishEyebrowEl) finishEyebrowEl.textContent = "FAILED";
+      if (finishTitleEl) finishTitleEl.textContent = "Time Expired";
       finalTimeEl.textContent = "00:00.0";
       if (finalAccuracyEl) {
         finalAccuracyEl.textContent = `${traceAccuracySamples > 0 ? traceAccuracyPct : 0}%`;
@@ -759,15 +763,26 @@
       return;
     }
 
-    // Lap tracking & score calculation based on speed + tracing accuracy
+    // Lap tracking & score calculation based on speed + tracing accuracy (Victory condition)
     const currentLap = Math.floor(distance / track.length) + 1;
     if (currentLap > lap) {
       lap = currentLap;
       if (lap > track.laps) {
+        const bpOk = traceCompletionPct >= 100;
+        const chutesOk = chuteA >= 0.25 && chuteB >= 0.25;
+        const isVictory = bpOk || traceCompletionPct >= 60;
+        if (finishEyebrowEl) finishEyebrowEl.textContent = isVictory ? "VICTORY" : "FAILED";
+        if (finishTitleEl) {
+          finishTitleEl.textContent = isVictory
+            ? selectedTrackKey === "cedar"
+              ? "Cedar Ridge Cleared"
+              : "Garden Cleared"
+            : "Objectives Incomplete";
+        }
         const parTime = (track.length * track.laps) / 260;
         const speedScore = Math.max(0, Math.round((parTime / Math.max(1, raceTime)) * 1200));
         const accuracyScore = traceAccuracyPct * 15;
-        const completionScore = traceCompletionPct * 10 + (traceCompletionPct === 100 ? 500 : 0);
+        const completionScore = traceCompletionPct * 10 + (bpOk ? 500 : 0);
         const totalScore = speedScore + accuracyScore + completionScore;
 
         finalTimeEl.textContent = formatTime(raceTime);
@@ -779,8 +794,6 @@
           finalScoreEl.textContent = totalScore.toLocaleString();
         }
         if (finalObjectivesEl) {
-          const bpOk = traceCompletionPct >= 100;
-          const chutesOk = chuteA >= 0.25 && chuteB >= 0.25;
           finalObjectivesEl.innerHTML =
             `<div style="font-size:0.82rem;margin-bottom:14px;color:#5c5447;display:flex;flex-direction:column;gap:4px;">` +
             `<span>${bpOk ? "✓" : "○"} Blueprint Tracing (100%)</span>` +
