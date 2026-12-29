@@ -18,6 +18,7 @@
   const hudBalanceLabel = document.getElementById("hudBalanceLabel");
   const chuteLeftBtn = document.getElementById("chuteLeftBtn");
   const chuteRightBtn = document.getElementById("chuteRightBtn");
+  const supplyAlertEl = document.getElementById("supplyAlert");
 
   const titleOverlay = document.getElementById("titleOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
@@ -108,6 +109,7 @@
   let chuteA = 0.72; // Competing output chute A (Ink/Brass)
   let chuteB = 0.72; // Competing output chute B (Clay/Moss)
   let chuteBalance = 0.5; // 0 = 100% A, 0.5 = 50/50, 1 = 100% B
+  let chutePulse = 0; // visual pulse when a blueprint point is traced
   let contactQuality = 1;
   let contactSamples = 0;
   let contactSum = 0;
@@ -322,6 +324,29 @@
       const bPct = 100 - aPct;
       hudBalanceLabel.textContent = `${aPct} / ${bPct}`;
     }
+
+    // Supply alert for insufficient (<20%) or excessive (>90%) levels
+    if (supplyAlertEl) {
+      if (state !== "playing") {
+        supplyAlertEl.classList.add("hidden");
+      } else if (chuteA < 0.2) {
+        supplyAlertEl.textContent = "LOW SUPPLY: CHUTE A — Press Q to rebalance";
+        supplyAlertEl.classList.remove("hidden", "excess");
+      } else if (chuteB < 0.2) {
+        supplyAlertEl.textContent = "LOW SUPPLY: CHUTE B — Press E to rebalance";
+        supplyAlertEl.classList.remove("hidden", "excess");
+      } else if (chuteA > 0.9) {
+        supplyAlertEl.textContent = "EXCESS SUPPLY: CHUTE A — Press E to divert";
+        supplyAlertEl.classList.remove("hidden");
+        supplyAlertEl.classList.add("excess");
+      } else if (chuteB > 0.9) {
+        supplyAlertEl.textContent = "EXCESS SUPPLY: CHUTE B — Press Q to divert";
+        supplyAlertEl.classList.remove("hidden");
+        supplyAlertEl.classList.add("excess");
+      } else {
+        supplyAlertEl.classList.add("hidden");
+      }
+    }
   }
 
   function spawnSpark(x, y, intensity) {
@@ -404,6 +429,7 @@
       charge = Math.max(0, charge - 0.35);
     }
     if (surgeTimer > 0) surgeTimer = Math.max(0, surgeTimer - dt);
+    if (chutePulse > 0) chutePulse = Math.max(0, chutePulse - dt * 2.2);
 
     // Wire contact calculation + vertical screen boundary clamp
     const targetWire = wireHeightAboveGround(distance);
@@ -494,6 +520,10 @@
       if (dist < 38) {
         bp.traced++;
         charge = Math.min(1, charge + 0.12);
+        chutePulse = 1;
+        // Tracing a blueprint point feeds both competing output chutes
+        chuteA = Math.min(1, chuteA + 0.1 * (1 - chuteBalance) * 1.6);
+        chuteB = Math.min(1, chuteB + 0.1 * chuteBalance * 1.6);
         spawnSpark(tx - cameraX, ty, 1);
         if (bp.traced >= bp.pattern.points.length) {
           bp.completed = true;
@@ -1334,12 +1364,60 @@
     context.closePath();
   }
 
+  function drawOutputChutes() {
+    if (state === "title") return;
+    const bx = 26;
+    const by = height - 106;
+    const chutes = [
+      { label: "A", level: chuteA, flow: 1 - chuteBalance, color: "#4b839e", y: by },
+      { label: "B", level: chuteB, flow: chuteBalance, color: "#c8553d", y: by + 44 },
+    ];
+
+    ctx.save();
+    for (const c of chutes) {
+      const warnLow = c.level < 0.2;
+      const warnHigh = c.level > 0.9;
+
+      // Chute trough
+      ctx.fillStyle = "rgba(35, 32, 27, 0.72)";
+      roundRect(ctx, bx, c.y, 172, 28, 8);
+      ctx.fill();
+      ctx.strokeStyle = warnLow ? "#c8553d" : warnHigh ? "#d4b062" : "rgba(246, 241, 230, 0.25)";
+      ctx.lineWidth = warnLow || warnHigh ? 2.4 : 1.2;
+      ctx.stroke();
+
+      // Label
+      ctx.fillStyle = "#f6f1e6";
+      ctx.font = "bold 11px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "middle";
+      ctx.fillText(`CHUTE ${c.label}`, bx + 10, c.y + 14);
+
+      // Moving material pellets inside the chute
+      const trackX = bx + 72;
+      const trackW = 88;
+      const speedMult = 28 + c.flow * 90 + chutePulse * 70;
+      const pelletCount = Math.max(1, Math.round(1 + c.level * 5));
+      for (let i = 0; i < pelletCount; i++) {
+        const t = ((worldTime * speedMult * 0.012 + i / pelletCount) % 1);
+        const px = trackX + t * trackW;
+        const py = c.y + 14 + Math.sin(t * Math.PI * 2 + i) * 2;
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.arc(px, py, 3.8 + chutePulse * 1.4, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
   function render() {
     ctx.clearRect(0, 0, width, height);
     drawSunAndHills();
     drawTrackAndWire();
     drawTramAndPantograph();
     drawSparksAndPetals();
+    drawOutputChutes();
   }
 
   let lastTime = performance.now();
