@@ -118,6 +118,7 @@
   let traceCompletionPct = 0;
   let traceAccuracyPct = 0;
   let surgeTimer = 0;
+  let slowTimer = 0; // temporary movement penalty after hitting a branch knot
   let cameraX = 0;
 
   // Ambient particles & environment props
@@ -127,6 +128,7 @@
   const platforms = [];
   const decorations = [];
   const blueprintPanels = [];
+  const branchKnots = [];
 
   // Miniature blueprint patterns (normalized x,y in [0..1])
   const BLUEPRINTS = [
@@ -226,6 +228,17 @@
       });
     }
 
+    // Overgrowing branch knot obstacles across the track
+    branchKnots.length = 0;
+    const knotCount = 4 + Math.floor(track.trees / 6);
+    for (let i = 0; i < knotCount; i++) {
+      branchKnots.push({
+        x: ((i + 0.55) / knotCount) * track.length,
+        radius: 18,
+        cooldown: 0,
+      });
+    }
+
     petals.length = 0;
     for (let i = 0; i < 34; i++) {
       petals.push({
@@ -285,6 +298,7 @@
     traceCompletionPct = 0;
     traceAccuracyPct = 0;
     surgeTimer = 0;
+    slowTimer = 0;
     sparks.length = 0;
     cameraX = 0;
     seedScene();
@@ -429,6 +443,7 @@
       charge = Math.max(0, charge - 0.35);
     }
     if (surgeTimer > 0) surgeTimer = Math.max(0, surgeTimer - dt);
+    if (slowTimer > 0) slowTimer = Math.max(0, slowTimer - dt);
     if (chutePulse > 0) chutePulse = Math.max(0, chutePulse - dt * 2.2);
 
     // Wire contact calculation + vertical screen boundary clamp
@@ -463,9 +478,10 @@
 
     // Smooth horizontal movement with responsive acceleration & braking
     const slope = Math.sin(trackSlopeAngle(distance));
-    const maxSpeed = surgeTimer > 0 ? 540 : 410;
+    const penaltyFactor = slowTimer > 0 ? 0.55 : 1;
+    const maxSpeed = (surgeTimer > 0 ? 540 : 410) * penaltyFactor;
     const accel = keys.up
-      ? (290 + 210 * contactQuality + (surgeTimer > 0 ? 220 : 0)) * supplyFactor
+      ? (290 + 210 * contactQuality + (surgeTimer > 0 ? 220 : 0)) * supplyFactor * penaltyFactor
       : 0;
     const brake = keys.down ? 380 : 0;
 
@@ -482,6 +498,20 @@
       speed = 0;
     } else if (distance > finishDistance) {
       distance = finishDistance;
+    }
+
+    // Branch knot obstacle collision detection & temporary movement penalty
+    const lapPos = distance % track.length;
+    for (const knot of branchKnots) {
+      if (knot.cooldown > 0) knot.cooldown = Math.max(0, knot.cooldown - dt);
+      let dx = Math.abs(lapPos - knot.x);
+      if (dx > track.length * 0.5) dx = track.length - dx;
+      if (dx < knot.radius + 26 && knot.cooldown <= 0 && speed > 45) {
+        knot.cooldown = 1.8;
+        slowTimer = 1.4;
+        speed *= 0.52;
+        spawnSpark(distance - cameraX + 20, trackGroundY(distance) - 10, 1);
+      }
     }
 
     // Sparks at contact shoe when moving fast
@@ -959,6 +989,41 @@
     }
   }
 
+  function drawBranchKnots() {
+    const track = TRACKS[selectedTrackKey];
+    for (const knot of branchKnots) {
+      let wx = knot.x;
+      while (wx - cameraX < -60) wx += track.length;
+      while (wx - cameraX > width + 60) wx -= track.length;
+      const sx = wx - cameraX;
+      const gy = trackGroundY(wx);
+
+      ctx.save();
+      ctx.translate(sx, gy);
+
+      // Gnarled branch root / knot body
+      ctx.fillStyle = knot.cooldown > 0 ? "rgba(77, 61, 47, 0.55)" : "#4d3d2f";
+      ctx.beginPath();
+      ctx.ellipse(0, -4, knot.radius, 11, -0.08, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Bark swirl ring
+      ctx.strokeStyle = "#2b2119";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(-2, -5, 5.5, 0, Math.PI * 1.6);
+      ctx.stroke();
+
+      // Overgrowing moss tuft
+      ctx.fillStyle = knot.cooldown > 0 ? "rgba(79, 109, 69, 0.5)" : "#4f6d45";
+      ctx.beginPath();
+      ctx.ellipse(7, -12, 8, 4, 0.2, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.restore();
+    }
+  }
+
   function drawTrackAndWire() {
     const track = TRACKS[selectedTrackKey];
 
@@ -1026,6 +1091,9 @@
       else ctx.lineTo(x, y);
     }
     ctx.stroke();
+
+    // Overgrowing branch knot obstacles
+    drawBranchKnots();
 
     // Inked rail sleepers & poles
     const poleSpacing = 280;
