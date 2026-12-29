@@ -904,63 +904,109 @@
     ctx.fillRect(-10, -40, 4, 2);
     ctx.fillRect(6, -40, 4, 2);
 
-    // Articulated Diamond Brass Pantograph
+    // Mechanical Multi-Link Pantograph (demonstrates 2x scaled movement)
     const roofY = -36;
     const h = Math.max(24, armHeight);
     const halfH = h * 0.5;
-    const spread = Math.max(13, Math.min(36, 44 - h * 0.18));
+    const spread = Math.max(14, Math.min(36, 44 - h * 0.18));
 
-    // Inner cross-brace
-    ctx.strokeStyle = "rgba(184, 145, 70, 0.55)";
-    ctx.lineWidth = 1.6;
+    // Subtle mechanical sway/lead tied to horizontal machine movement & armTrim
+    const driveShift = Math.sin(distance * 0.03) * 3.5 + armTrim * 0.25;
+    const scaleFactor = 2.0; // Upper collector tracks 2x the input mid-joint motion
+
+    // Pivot A (fixed roof anchor) & Pivot B (driven crank pin)
+    const ax = 0;
+    const ay = roofY;
+    const midX = driveShift * 0.5;
+    const midY = roofY - halfH;
+
+    // Parallelogram side joints (E left, F right)
+    const ex = midX - spread;
+    const ey = midY;
+    const fx = midX + spread;
+    const fy = midY;
+
+    // Scaled output point P (2x displacement from anchor A)
+    const px = ax + (midX - ax) * scaleFactor;
+    const py = ay + (midY - ay) * scaleFactor;
+
+    // Animated roof servo crank driven by machine movement
+    const crankAngle = wheelAngle * 0.6 + armTrim * 0.04;
+    ctx.strokeStyle = "#6e5a3a";
+    ctx.lineWidth = 2.4;
     ctx.beginPath();
-    ctx.moveTo(-spread * 0.72, roofY - halfH);
-    ctx.lineTo(spread * 0.72, roofY - halfH);
+    ctx.moveTo(-10, roofY + 2);
+    ctx.lineTo(-10 + Math.cos(crankAngle) * 7, roofY + 2 + Math.sin(crankAngle) * 5);
     ctx.stroke();
 
-    // Main diamond linkage arms
+    // Inner tie-rod / guide crossbar (keeps parallelogram parallel)
+    ctx.strokeStyle = "rgba(184, 145, 70, 0.7)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(ex, ey);
+    ctx.lineTo(fx, fy);
+    ctx.stroke();
+
+    // Center scaled push-rod (visualizes 1:2 scaled linkage)
+    ctx.strokeStyle = "#8c6d32";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(ax, ay);
+    ctx.lineTo(px, py);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // Main connected brass arms (lower + upper parallelogram)
     ctx.strokeStyle = "#b89146";
-    ctx.lineWidth = 3.2;
+    ctx.lineWidth = 3.4;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
+    // Lower arms A -> E and A -> F
     ctx.beginPath();
-    ctx.moveTo(-6, roofY);
-    ctx.lineTo(-spread, roofY - halfH);
-    ctx.lineTo(-4, roofY - h);
+    ctx.moveTo(ax - 5, ay);
+    ctx.lineTo(ex, ey);
+    ctx.lineTo(px - 4, py);
     ctx.stroke();
 
     ctx.beginPath();
-    ctx.moveTo(6, roofY);
-    ctx.lineTo(spread, roofY - halfH);
-    ctx.lineTo(4, roofY - h);
+    ctx.moveTo(ax + 5, ay);
+    ctx.lineTo(fx, fy);
+    ctx.lineTo(px + 4, py);
     ctx.stroke();
 
-    // Brass hinge joints
-    ctx.fillStyle = "#23201b";
-    for (const [jx, jy] of [
-      [-spread, roofY - halfH],
-      [spread, roofY - halfH],
-      [0, roofY],
-    ]) {
+    // Brass hinge pins (anchor, mid-joints, scaled output pin)
+    const joints = [
+      { x: ax, y: ay, r: 3.8, fill: "#23201b" },
+      { x: ex, y: ey, r: 3.5, fill: "#d4b062" },
+      { x: fx, y: fy, r: 3.5, fill: "#d4b062" },
+      { x: midX, y: midY, r: 2.8, fill: "#23201b" },
+      { x: px, y: py, r: 3.2, fill: "#23201b" },
+    ];
+    for (const j of joints) {
+      ctx.fillStyle = j.fill;
       ctx.beginPath();
-      ctx.arc(jx, jy, 3.2, 0, Math.PI * 2);
+      ctx.arc(j.x, j.y, j.r, 0, Math.PI * 2);
       ctx.fill();
+      ctx.strokeStyle = "#23201b";
+      ctx.lineWidth = 1.2;
+      ctx.stroke();
     }
 
-    // Spring-mounted graphite collector shoe
+    // Spring-mounted graphite collector shoe at scaled output P
     const shoeColor = contactQuality > 0.72 ? "#d4b062" : "#c8553d";
     ctx.strokeStyle = shoeColor;
     ctx.lineWidth = 4.2;
     ctx.beginPath();
-    ctx.moveTo(-18, roofY - h);
-    ctx.lineTo(18, roofY - h);
+    ctx.moveTo(px - 18, py);
+    ctx.lineTo(px + 18, py);
     ctx.stroke();
     ctx.strokeStyle = "#23201b";
     ctx.lineWidth = 1.6;
     ctx.beginPath();
-    ctx.moveTo(-18, roofY - h - 2);
-    ctx.lineTo(18, roofY - h - 2);
+    ctx.moveTo(px - 18, py - 2);
+    ctx.lineTo(px + 18, py - 2);
     ctx.stroke();
 
     // Surge contact aura
@@ -968,7 +1014,7 @@
       ctx.strokeStyle = "rgba(212, 176, 98, 0.8)";
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(0, roofY - h, 14, 0, Math.PI * 2);
+      ctx.arc(px, py, 14, 0, Math.PI * 2);
       ctx.stroke();
     }
 
