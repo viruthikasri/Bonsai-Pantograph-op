@@ -738,107 +738,208 @@
     const sx = distance - cameraX;
     const gy = trackGroundY(distance);
     const angle = trackSlopeAngle(distance);
+    const wheelAngle = distance / 7;
+    const bounce = speed > 10 ? Math.sin(worldTime * 18) * Math.min(1.6, speed / 260) : 0;
 
     ctx.save();
-    ctx.translate(sx, gy);
+    ctx.translate(sx, gy + bounce);
     ctx.rotate(angle);
 
-    // Shadow
-    ctx.fillStyle = "rgba(35, 32, 27, 0.16)";
+    // Ground contact shadow
+    ctx.fillStyle = "rgba(35, 32, 27, 0.2)";
     ctx.beginPath();
-    ctx.ellipse(0, 2, 44, 6, 0, 0, Math.PI * 2);
+    ctx.ellipse(0, 2 - bounce, 48, 6.5, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // Wheels
-    ctx.fillStyle = "#23201b";
+    // Headlamp light cone when racing
+    if (state === "playing" || state === "title") {
+      const beam = ctx.createLinearGradient(40, -18, 128, -18);
+      beam.addColorStop(0, "rgba(244, 214, 128, 0.28)");
+      beam.addColorStop(1, "rgba(244, 214, 128, 0)");
+      ctx.fillStyle = beam;
+      ctx.beginPath();
+      ctx.moveTo(41, -22);
+      ctx.lineTo(132, -36);
+      ctx.lineTo(132, 2);
+      ctx.lineTo(41, -12);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Undercarriage / chassis bar
+    ctx.fillStyle = "#2b2620";
+    roundRect(ctx, -38, -12, 76, 6, 3);
+    ctx.fill();
+
+    // Spinning spoked brass-hub wheels
     for (const wx of [-24, 24]) {
-      ctx.beginPath();
-      ctx.arc(wx, -6, 6.5, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#b89146";
-      ctx.beginPath();
-      ctx.arc(wx, -6, 2.5, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.save();
+      ctx.translate(wx, -7);
+      ctx.rotate(wheelAngle);
+
       ctx.fillStyle = "#23201b";
-    }
-
-    // Tram body (vermilion & cream miniature car)
-    ctx.fillStyle = "#c8553d";
-    roundRect(ctx, -40, -30, 80, 22, 8);
-    ctx.fill();
-
-    ctx.fillStyle = "#f6f1e6";
-    roundRect(ctx, -38, -28, 76, 11, 5);
-    ctx.fill();
-
-    // Windows
-    ctx.fillStyle = "#2c4228";
-    for (let i = -28; i <= 14; i += 20) {
-      roundRect(ctx, i, -26, 14, 7, 2);
+      ctx.beginPath();
+      ctx.arc(0, 0, 7.5, 0, Math.PI * 2);
       ctx.fill();
+
+      ctx.strokeStyle = "#b89146";
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(-5.5, 0);
+      ctx.lineTo(5.5, 0);
+      ctx.moveTo(0, -5.5);
+      ctx.lineTo(0, 5.5);
+      ctx.stroke();
+
+      ctx.fillStyle = "#d4b062";
+      ctx.beginPath();
+      ctx.arc(0, 0, 2.4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
     }
 
-    // Brass trim stripe
-    ctx.strokeStyle = "#b89146";
-    ctx.lineWidth = 2;
+    // Main racing body (vermilion lacquered shell)
+    ctx.fillStyle = "#c8553d";
     ctx.beginPath();
-    ctx.moveTo(-38, -16);
-    ctx.lineTo(38, -16);
+    ctx.moveTo(-42, -10);
+    ctx.lineTo(-42, -26);
+    ctx.quadraticCurveTo(-42, -34, -32, -34);
+    ctx.lineTo(26, -34);
+    ctx.quadraticCurveTo(44, -34, 46, -18);
+    ctx.lineTo(46, -10);
+    ctx.closePath();
+    ctx.fill();
+
+    // Cream upper canopy band
+    ctx.fillStyle = "#f6f1e6";
+    ctx.beginPath();
+    ctx.moveTo(-39, -18);
+    ctx.lineTo(-39, -25);
+    ctx.quadraticCurveTo(-39, -31, -31, -31);
+    ctx.lineTo(24, -31);
+    ctx.quadraticCurveTo(39, -31, 41, -18);
+    ctx.closePath();
+    ctx.fill();
+
+    // Canopy windows with subtle specular highlight
+    ctx.fillStyle = "#2c4228";
+    for (let i = -30; i <= 14; i += 20) {
+      roundRect(ctx, i, -28, 15, 8, 2.5);
+      ctx.fill();
+      ctx.fillStyle = "rgba(246, 241, 230, 0.28)";
+      ctx.fillRect(i + 2, -27, 4, 6);
+      ctx.fillStyle = "#2c4228";
+    }
+
+    // Racing number badge
+    ctx.fillStyle = "#f6f1e6";
+    ctx.beginPath();
+    ctx.arc(-20, -14, 5.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#23201b";
+    ctx.font = "bold 7px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("07", -20, -13.5);
+
+    // Brass beltline stripe
+    ctx.strokeStyle = "#b89146";
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(-40, -18);
+    ctx.lineTo(43, -18);
     ctx.stroke();
 
-    // Roof mount
-    ctx.fillStyle = "#23201b";
-    roundRect(ctx, -12, -34, 24, 4, 2);
+    // Front brass headlamp
+    ctx.fillStyle = "#d4b062";
+    roundRect(ctx, 41, -21, 5, 7, 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff3c4";
+    ctx.beginPath();
+    ctx.arc(45.5, -17.5, 2.4, 0, Math.PI * 2);
     ctx.fill();
 
+    // Rear glow / capacitor exhaust
+    if (surgeTimer > 0) {
+      ctx.fillStyle = "rgba(212, 176, 98, 0.85)";
+      ctx.beginPath();
+      ctx.moveTo(-42, -16);
+      ctx.lineTo(-64 - Math.random() * 14, -13);
+      ctx.lineTo(-42, -10);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Roof pantograph turret & insulators
+    ctx.fillStyle = "#23201b";
+    roundRect(ctx, -14, -38, 28, 4.5, 2);
+    ctx.fill();
+    ctx.fillStyle = "#b89146";
+    ctx.fillRect(-10, -40, 4, 2);
+    ctx.fillRect(6, -40, 4, 2);
+
     // Articulated Diamond Brass Pantograph
-    const roofY = -32;
+    const roofY = -36;
     const h = Math.max(24, armHeight);
     const halfH = h * 0.5;
-    const spread = Math.max(12, Math.min(34, 42 - h * 0.18));
+    const spread = Math.max(13, Math.min(36, 44 - h * 0.18));
 
+    // Inner cross-brace
+    ctx.strokeStyle = "rgba(184, 145, 70, 0.55)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-spread * 0.72, roofY - halfH);
+    ctx.lineTo(spread * 0.72, roofY - halfH);
+    ctx.stroke();
+
+    // Main diamond linkage arms
     ctx.strokeStyle = "#b89146";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 3.2;
     ctx.lineJoin = "round";
     ctx.lineCap = "round";
 
-    // Left arm
     ctx.beginPath();
     ctx.moveTo(-6, roofY);
     ctx.lineTo(-spread, roofY - halfH);
     ctx.lineTo(-4, roofY - h);
     ctx.stroke();
 
-    // Right arm
     ctx.beginPath();
     ctx.moveTo(6, roofY);
     ctx.lineTo(spread, roofY - halfH);
     ctx.lineTo(4, roofY - h);
     ctx.stroke();
 
-    // Joints
+    // Brass hinge joints
     ctx.fillStyle = "#23201b";
     for (const [jx, jy] of [
       [-spread, roofY - halfH],
       [spread, roofY - halfH],
+      [0, roofY],
     ]) {
       ctx.beginPath();
       ctx.arc(jx, jy, 3.2, 0, Math.PI * 2);
       ctx.fill();
     }
 
-    // Collector shoe
+    // Spring-mounted graphite collector shoe
     const shoeColor = contactQuality > 0.72 ? "#d4b062" : "#c8553d";
     ctx.strokeStyle = shoeColor;
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 4.2;
     ctx.beginPath();
-    ctx.moveTo(-16, roofY - h);
-    ctx.lineTo(16, roofY - h);
+    ctx.moveTo(-18, roofY - h);
+    ctx.lineTo(18, roofY - h);
+    ctx.stroke();
+    ctx.strokeStyle = "#23201b";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-18, roofY - h - 2);
+    ctx.lineTo(18, roofY - h - 2);
     ctx.stroke();
 
-    // Surge aura
+    // Surge contact aura
     if (surgeTimer > 0) {
-      ctx.strokeStyle = "rgba(212, 176, 98, 0.75)";
+      ctx.strokeStyle = "rgba(212, 176, 98, 0.8)";
       ctx.lineWidth = 3;
       ctx.beginPath();
       ctx.arc(0, roofY - h, 14, 0, Math.PI * 2);
