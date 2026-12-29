@@ -28,6 +28,7 @@
   const finalAccuracyEl = document.getElementById("finalAccuracy");
   const finalContactEl = document.getElementById("finalContact");
   const finalScoreEl = document.getElementById("finalScore");
+  const finalObjectivesEl = document.getElementById("finalObjectives");
 
   const startBtn = document.getElementById("startBtn");
   const pauseBtn = document.getElementById("pauseBtn");
@@ -614,6 +615,15 @@
         finalContactEl.textContent = `${traceCompletionPct}%`;
         if (finalScoreEl) {
           finalScoreEl.textContent = totalScore.toLocaleString();
+        }
+        if (finalObjectivesEl) {
+          const bpOk = traceCompletionPct >= 100;
+          const chutesOk = chuteA >= 0.25 && chuteB >= 0.25;
+          finalObjectivesEl.innerHTML =
+            `<div style="font-size:0.82rem;margin-bottom:14px;color:#5c5447;display:flex;flex-direction:column;gap:4px;">` +
+            `<span>${bpOk ? "✓" : "○"} Blueprint Tracing (100%)</span>` +
+            `<span>${chutesOk ? "✓" : "○"} Balanced Chutes (A &amp; B ≥ 25%)</span>` +
+            `</div>`;
         }
         setState("finished");
       }
