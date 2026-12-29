@@ -8,7 +8,9 @@
   const hudEl = document.getElementById("hud");
   const hudLapEl = document.getElementById("hudLap");
   const hudTimeEl = document.getElementById("hudTime");
+  const hudScoreEl = document.getElementById("hudScore");
   const hudSpeedEl = document.getElementById("hudSpeed");
+  const hudProgressBar = document.getElementById("hudProgressBar");
   const hudTraceEl = document.getElementById("hudTrace");
   const hudTraceSplitEl = document.getElementById("hudTraceSplit");
   const hudAccuracyEl = document.getElementById("hudAccuracy");
@@ -369,6 +371,15 @@
     hudTimeEl.textContent = formatTime(remaining);
     hudTimeEl.style.color = remaining <= 15 ? "#c8553d" : "#23201b";
     hudSpeedEl.innerHTML = `${Math.round(speed * 0.19)} <small>km/h</small>`;
+    if (hudScoreEl) {
+      const liveScore = traceCompletionPct * 10 + traceAccuracyPct * 15;
+      hudScoreEl.textContent = liveScore.toLocaleString();
+    }
+    if (hudProgressBar) {
+      const totalDist = track.length * track.laps;
+      const progPct = Math.max(0, Math.min(100, (distance / totalDist) * 100));
+      hudProgressBar.style.width = `${progPct.toFixed(1)}%`;
+    }
     if (hudTraceEl) {
       hudTraceEl.innerHTML = `${traceCompletionPct}% <small>ACC ${traceAccuracySamples > 0 ? traceAccuracyPct + "%" : "--"}</small>`;
     }
