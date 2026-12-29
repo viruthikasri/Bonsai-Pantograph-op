@@ -124,6 +124,33 @@
   let tutorialStep = 0; // Level 1 tutorial: 0=move, 1=trace, 2=balance, 3=done
   let cameraX = 0;
 
+  const CEDAR_BLUEPRINTS = [
+    {
+      name: "Cedar Pagoda",
+      points: [
+        { x: 0.08, y: 0.80 },
+        { x: 0.24, y: 0.42 },
+        { x: 0.38, y: 0.56 },
+        { x: 0.50, y: 0.18 },
+        { x: 0.62, y: 0.56 },
+        { x: 0.76, y: 0.42 },
+        { x: 0.92, y: 0.80 },
+      ],
+    },
+    {
+      name: "Split Ridge",
+      points: [
+        { x: 0.10, y: 0.72 },
+        { x: 0.24, y: 0.24 },
+        { x: 0.40, y: 0.68 },
+        { x: 0.54, y: 0.20 },
+        { x: 0.68, y: 0.66 },
+        { x: 0.82, y: 0.26 },
+        { x: 0.92, y: 0.74 },
+      ],
+    },
+  ];
+
   // Ambient particles & environment props
   const petals = [];
   const sparks = [];
@@ -218,13 +245,14 @@
 
     // Giant garden wall blueprint panels to trace with the pantograph
     blueprintPanels.length = 0;
-    const bpCount = 3;
+    const bpSet = selectedTrackKey === "cedar" ? CEDAR_BLUEPRINTS : BLUEPRINTS;
+    const bpCount = selectedTrackKey === "cedar" ? 4 : 3;
     for (let i = 0; i < bpCount; i++) {
-      const pattern = BLUEPRINTS[i % BLUEPRINTS.length];
+      const pattern = bpSet[i % bpSet.length];
       blueprintPanels.push({
         startX: ((i + 0.12) / bpCount) * track.length + 120,
-        width: 260,
-        height: 112,
+        width: selectedTrackKey === "cedar" ? 290 : 260,
+        height: selectedTrackKey === "cedar" ? 124 : 112,
         pattern,
         traced: 0, // index of next target point to trace
         completed: false,
@@ -233,7 +261,7 @@
 
     // Overgrowing branch knot obstacles across the track
     branchKnots.length = 0;
-    const knotCount = 4 + Math.floor(track.trees / 6);
+    const knotCount = selectedTrackKey === "cedar" ? 9 : 4 + Math.floor(track.trees / 6);
     for (let i = 0; i < knotCount; i++) {
       branchKnots.push({
         x: ((i + 0.55) / knotCount) * track.length,
@@ -1129,6 +1157,20 @@
     }
     ctx.stroke();
 
+    // Level 2 (Cedar Ridge) split elevated racing lane
+    if (selectedTrackKey === "cedar") {
+      ctx.strokeStyle = "rgba(105, 79, 53, 0.78)";
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let x = 0; x <= width; x += 18) {
+        const wx = x + cameraX;
+        const y = trackGroundY(wx) - 46 + Math.sin(wx * 0.004) * 6;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+
     // Overgrowing branch knot obstacles
     drawBranchKnots();
 
@@ -1518,6 +1560,14 @@
 
   function render() {
     ctx.clearRect(0, 0, width, height);
+    if (selectedTrackKey === "cedar") {
+      // Cooler twilight cedar-mist atmosphere for Level 2
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      sky.addColorStop(0, "#dbe4df");
+      sky.addColorStop(1, "#ece7d9");
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+    }
     drawSunAndHills();
     drawTrackAndWire();
     drawTramAndPantograph();
