@@ -97,10 +97,12 @@
   let surgeTimer = 0;
   let cameraX = 0;
 
-  // Ambient particles
+  // Ambient particles & environment props
   const petals = [];
   const sparks = [];
   const trees = [];
+  const platforms = [];
+  const decorations = [];
 
   function resize() {
     width = window.innerWidth;
@@ -116,18 +118,43 @@
   function seedScene() {
     const track = TRACKS[selectedTrackKey];
     trees.length = 0;
+    const speciesList = ["pine", "pine", "sakura", "maple"];
     for (let i = 0; i < track.trees; i++) {
       trees.push({
         x: (i / track.trees) * track.length + (Math.random() * 140 - 70),
-        scale: 0.72 + Math.random() * 0.55,
-        layer: Math.random() > 0.45 ? "back" : "mid",
-        lean: (Math.random() - 0.5) * 0.35,
-        canopy: 2 + Math.floor(Math.random() * 2),
+        scale: 0.7 + Math.random() * 0.62,
+        layer: i % 3 === 0 ? "back" : "mid",
+        lean: (Math.random() - 0.5) * 0.38,
+        species: speciesList[i % speciesList.length],
+        yOffset: i % 3 === 0 ? -42 - Math.random() * 26 : 4,
+      });
+    }
+
+    // Wooden terrace platforms / cedar bridges along the track
+    platforms.length = 0;
+    const platformCount = 3;
+    for (let i = 0; i < platformCount; i++) {
+      const start = ((i + 0.25) / platformCount) * track.length;
+      platforms.push({
+        start,
+        length: 280 + Math.random() * 140,
+      });
+    }
+
+    // Garden decorations: stone lanterns, mossy boulders, shrubs, bamboo fences
+    decorations.length = 0;
+    const decoTypes = ["lantern", "rock", "shrub", "fence", "lantern", "rock"];
+    const decoCount = Math.floor(track.trees * 1.15);
+    for (let i = 0; i < decoCount; i++) {
+      decorations.push({
+        x: (i / decoCount) * track.length + (Math.random() * 90 - 45),
+        type: decoTypes[i % decoTypes.length],
+        scale: 0.8 + Math.random() * 0.45,
       });
     }
 
     petals.length = 0;
-    for (let i = 0; i < 28; i++) {
+    for (let i = 0; i < 34; i++) {
       petals.push({
         x: Math.random() * width,
         y: Math.random() * height,
@@ -136,7 +163,7 @@
         size: 3 + Math.random() * 3.5,
         angle: Math.random() * Math.PI * 2,
         spin: (Math.random() - 0.5) * 2.2,
-        color: Math.random() > 0.3 ? "rgba(232, 166, 158, 0.75)" : "rgba(181, 201, 158, 0.7)",
+        color: Math.random() > 0.35 ? "rgba(232, 166, 158, 0.78)" : "rgba(181, 201, 158, 0.72)",
       });
     }
   }
@@ -362,32 +389,53 @@
     }
   }
 
-  function drawBonsaiTree(x, y, scale, lean) {
+  function drawBonsaiTree(x, y, scale, lean, species = "pine") {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(scale, scale);
 
+    // Subtle root mound
+    ctx.fillStyle = "rgba(61, 89, 53, 0.35)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 18, 5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
     // Trunk
-    ctx.strokeStyle = "#4d3d2f";
-    ctx.lineWidth = 7;
+    ctx.strokeStyle = species === "sakura" ? "#4b3832" : "#4d3d2f";
+    ctx.lineWidth = 7.5;
     ctx.lineCap = "round";
     ctx.beginPath();
     ctx.moveTo(0, 0);
-    ctx.quadraticCurveTo(lean * 40, -28, lean * 60, -56);
+    ctx.quadraticCurveTo(lean * 40, -28, lean * 60, -58);
     ctx.stroke();
 
-    // Branch
+    // Secondary branch
     ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.moveTo(lean * 28, -28);
     ctx.lineTo(lean * 28 - 22, -44);
     ctx.stroke();
 
-    // Bonsai foliage pads
+    // Right branch
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.moveTo(lean * 42, -40);
+    ctx.lineTo(lean * 42 + 20, -50);
+    ctx.stroke();
+
+    // Species palette
+    let palette = ["#3d5935", "#4f6d45", "#5c7e4e"];
+    if (species === "sakura") {
+      palette = ["#d98f8c", "#e7b0ab", "#f2cbc6"];
+    } else if (species === "maple") {
+      palette = ["#a84432", "#c8553d", "#d97b59"];
+    }
+
     const pads = [
-      { px: lean * 60, py: -58, rx: 32, ry: 12, color: "#3d5935" },
-      { px: lean * 60 + 18, py: -48, rx: 22, ry: 9, color: "#4f6d45" },
-      { px: lean * 28 - 24, py: -46, rx: 20, ry: 8, color: "#58784b" },
+      { px: lean * 60, py: -60, rx: 32, ry: 12, color: palette[0] },
+      { px: lean * 60 + 18, py: -50, rx: 22, ry: 9, color: palette[1] },
+      { px: lean * 28 - 24, py: -46, rx: 21, ry: 8.5, color: palette[2] },
+      { px: lean * 42 + 22, py: -52, rx: 16, ry: 7, color: palette[1] },
     ];
 
     for (const pad of pads) {
@@ -400,20 +448,227 @@
     ctx.restore();
   }
 
+  function drawTerraceWalls() {
+    // Upper stone-rimmed bonsai terrace behind the track
+    const baseOffset = height * 0.64;
+    ctx.fillStyle = "#e8dfc9";
+    ctx.beginPath();
+    ctx.moveTo(0, height);
+    for (let x = 0; x <= width; x += 22) {
+      const wx = x + cameraX * 0.55;
+      const y = baseOffset - Math.sin(wx * 0.0028) * 32 - Math.cos(wx * 0.0061) * 10;
+      ctx.lineTo(x, y);
+    }
+    ctx.lineTo(width, height);
+    ctx.closePath();
+    ctx.fill();
+
+    // Stone cap line on upper terrace
+    ctx.strokeStyle = "rgba(92, 84, 71, 0.35)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    for (let x = 0; x <= width; x += 22) {
+      const wx = x + cameraX * 0.55;
+      const y = baseOffset - Math.sin(wx * 0.0028) * 32 - Math.cos(wx * 0.0061) * 10;
+      if (x === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+
+    // Subtle stone masonry lines
+    ctx.strokeStyle = "rgba(92, 84, 71, 0.14)";
+    ctx.lineWidth = 1.5;
+    const step = 44;
+    const startX = Math.floor((cameraX * 0.55) / step) * step;
+    for (let wx = startX; wx < cameraX * 0.55 + width + step; wx += step) {
+      const sx = wx - cameraX * 0.55;
+      const y = baseOffset - Math.sin(wx * 0.0028) * 32 - Math.cos(wx * 0.0061) * 10;
+      ctx.beginPath();
+      ctx.moveTo(sx, y + 4);
+      ctx.lineTo(sx, y + 28);
+      ctx.stroke();
+    }
+  }
+
+  function drawDecoration(x, y, type, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale, scale);
+
+    if (type === "lantern") {
+      // Soft lantern glow
+      const glow = ctx.createRadialGradient(0, -28, 2, 0, -28, 22);
+      glow.addColorStop(0, "rgba(244, 206, 120, 0.45)");
+      glow.addColorStop(1, "rgba(244, 206, 120, 0)");
+      ctx.fillStyle = glow;
+      ctx.beginPath();
+      ctx.arc(0, -28, 22, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Base & pillar
+      ctx.fillStyle = "#8a8275";
+      ctx.fillRect(-9, -6, 18, 6);
+      ctx.fillRect(-4, -22, 8, 16);
+      // Firebox
+      ctx.fillStyle = "#a39a8c";
+      ctx.fillRect(-7, -33, 14, 11);
+      ctx.fillStyle = "#f4ce78";
+      ctx.fillRect(-3.5, -30, 7, 5);
+      // Curved stone roof
+      ctx.fillStyle = "#766f63";
+      ctx.beginPath();
+      ctx.moveTo(-13, -33);
+      ctx.lineTo(0, -42);
+      ctx.lineTo(13, -33);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.arc(0, -43, 2.5, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === "rock") {
+      ctx.fillStyle = "#837c70";
+      ctx.beginPath();
+      ctx.ellipse(-5, -5, 13, 8, -0.1, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#979083";
+      ctx.beginPath();
+      ctx.ellipse(8, -4, 9, 6, 0.15, 0, Math.PI * 2);
+      ctx.fill();
+      // Moss cap
+      ctx.fillStyle = "#5b7848";
+      ctx.beginPath();
+      ctx.ellipse(-6, -10, 9, 3.5, -0.15, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === "shrub") {
+      ctx.fillStyle = "#46633d";
+      ctx.beginPath();
+      ctx.ellipse(-7, -6, 10, 7, 0, 0, Math.PI * 2);
+      ctx.ellipse(7, -5, 9, 6, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#5c7d4d";
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 11, 7, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (type === "fence") {
+      ctx.strokeStyle = "#7d6142";
+      ctx.lineWidth = 3;
+      for (const fx of [-16, 0, 16]) {
+        ctx.beginPath();
+        ctx.moveTo(fx, 0);
+        ctx.lineTo(fx, -18);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-18, -13);
+      ctx.lineTo(18, -13);
+      ctx.moveTo(-18, -6);
+      ctx.lineTo(18, -6);
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  function drawPathwaysAndPlatforms() {
+    const track = TRACKS[selectedTrackKey];
+
+    // Raised wooden cedar platforms along track segments
+    for (const plat of platforms) {
+      let wxStart = plat.start;
+      while (wxStart + plat.length - cameraX < -60) wxStart += track.length;
+      while (wxStart - cameraX > width + 60) wxStart -= track.length;
+
+      // Support pilings
+      ctx.strokeStyle = "#694f35";
+      ctx.lineWidth = 5;
+      for (let wx = wxStart; wx <= wxStart + plat.length; wx += 48) {
+        const sx = wx - cameraX;
+        const gy = trackGroundY(wx);
+        ctx.beginPath();
+        ctx.moveTo(sx, gy + 2);
+        ctx.lineTo(sx, gy + 44);
+        ctx.stroke();
+      }
+
+      // Deck beam
+      ctx.strokeStyle = "#9c744c";
+      ctx.lineWidth = 10;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      for (let wx = wxStart; wx <= wxStart + plat.length; wx += 14) {
+        const sx = wx - cameraX;
+        const gy = trackGroundY(wx) + 6;
+        if (wx === wxStart) ctx.moveTo(sx, gy);
+        else ctx.lineTo(sx, gy);
+      }
+      ctx.stroke();
+
+      // Deck top highlight planks
+      ctx.strokeStyle = "#c2996d";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      for (let wx = wxStart; wx <= wxStart + plat.length; wx += 14) {
+        const sx = wx - cameraX;
+        const gy = trackGroundY(wx) + 3;
+        if (wx === wxStart) ctx.moveTo(sx, gy);
+        else ctx.lineTo(sx, gy);
+      }
+      ctx.stroke();
+    }
+
+    // Stepping-stone pathway just below the track ridge
+    const stoneStep = 56;
+    const firstStone = Math.floor((cameraX - 60) / stoneStep) * stoneStep;
+    for (let wx = firstStone; wx < cameraX + width + stoneStep; wx += stoneStep) {
+      const sx = wx - cameraX;
+      const gy = trackGroundY(wx) + 26 + Math.sin(wx * 0.03) * 4;
+      ctx.fillStyle = "rgba(138, 130, 117, 0.45)";
+      ctx.beginPath();
+      ctx.ellipse(sx, gy, 15, 5, Math.sin(wx * 0.02) * 0.08, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
   function drawTrackAndWire() {
     const track = TRACKS[selectedTrackKey];
 
-    // Background bonsai trees
+    // Upper terraced garden wall
+    drawTerraceWalls();
+
+    // Background bonsai trees on the upper terrace
     for (const tree of trees) {
+      if (tree.layer !== "back") continue;
+      let wx = tree.x;
+      while (wx - cameraX < -120) wx += track.length;
+      while (wx - cameraX > width + 120) wx -= track.length;
+      const sx = wx - cameraX;
+      const sy = trackGroundY(wx) + tree.yOffset;
+      drawBonsaiTree(sx, sy, tree.scale * 0.85, tree.lean, tree.species);
+    }
+
+    // Midground bonsai trees along the main track
+    for (const tree of trees) {
+      if (tree.layer === "back") continue;
       let wx = tree.x;
       while (wx - cameraX < -120) wx += track.length;
       while (wx - cameraX > width + 120) wx -= track.length;
       const sx = wx - cameraX;
       const sy = trackGroundY(wx);
-      drawBonsaiTree(sx, sy + 6, tree.scale, tree.lean);
+      drawBonsaiTree(sx, sy + 6, tree.scale, tree.lean, tree.species);
     }
 
-    // Ground fill
+    // Garden decorations (lanterns, rocks, shrubs, bamboo fences)
+    for (const deco of decorations) {
+      let wx = deco.x;
+      while (wx - cameraX < -80) wx += track.length;
+      while (wx - cameraX > width + 80) wx -= track.length;
+      const sx = wx - cameraX;
+      const sy = trackGroundY(wx) + 4;
+      drawDecoration(sx, sy, deco.type, deco.scale);
+    }
+
+    // Main terrace ground fill
     ctx.fillStyle = "#dfd5bf";
     ctx.beginPath();
     ctx.moveTo(0, height);
@@ -424,6 +679,9 @@
     ctx.lineTo(width, height);
     ctx.closePath();
     ctx.fill();
+
+    // Wooden platforms & stepping-stone pathways
+    drawPathwaysAndPlatforms();
 
     // Moss ridge line
     ctx.strokeStyle = track.accent;
@@ -437,9 +695,7 @@
     }
     ctx.stroke();
 
-    // Inked rail sleepers
-    ctx.strokeStyle = "rgba(35, 32, 27, 0.38)";
-    ctx.lineWidth = 2;
+    // Inked rail sleepers & poles
     const poleSpacing = 280;
     const firstPole = Math.floor((cameraX - 80) / poleSpacing) * poleSpacing;
 
