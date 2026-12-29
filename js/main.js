@@ -13,6 +13,11 @@
   const hudAccuracyEl = document.getElementById("hudAccuracy");
   const hudContactBar = document.getElementById("hudContactBar");
   const hudChargeBar = document.getElementById("hudChargeBar");
+  const hudChuteABar = document.getElementById("hudChuteABar");
+  const hudChuteBBar = document.getElementById("hudChuteBBar");
+  const hudBalanceLabel = document.getElementById("hudBalanceLabel");
+  const chuteLeftBtn = document.getElementById("chuteLeftBtn");
+  const chuteRightBtn = document.getElementById("chuteRightBtn");
 
   const titleOverlay = document.getElementById("titleOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
@@ -84,6 +89,8 @@
     left: false,
     right: false,
     space: false,
+    chuteA: false,
+    chuteB: false,
   };
   let mouseActive = false;
   let mouseY = 0;
@@ -98,6 +105,9 @@
   let armTrimVel = 0; // smooth vertical arm velocity
   let armHeight = 112;
   let charge = 0.55;
+  let chuteA = 0.72; // Competing output chute A (Ink/Brass)
+  let chuteB = 0.72; // Competing output chute B (Clay/Moss)
+  let chuteBalance = 0.5; // 0 = 100% A, 0.5 = 50/50, 1 = 100% B
   let contactQuality = 1;
   let contactSamples = 0;
   let contactSum = 0;
@@ -262,6 +272,9 @@
     armTrimVel = 0;
     armHeight = wireHeightAboveGround(0);
     charge = 0.6;
+    chuteA = 0.75;
+    chuteB = 0.75;
+    chuteBalance = 0.5;
     contactQuality = 1;
     contactSamples = 0;
     contactSum = 0;
@@ -302,6 +315,13 @@
     }
     hudContactBar.style.width = `${Math.round(contactQuality * 100)}%`;
     hudChargeBar.style.width = `${Math.round(charge * 100)}%`;
+    if (hudChuteABar) hudChuteABar.style.width = `${Math.round(chuteA * 100)}%`;
+    if (hudChuteBBar) hudChuteBBar.style.width = `${Math.round(chuteB * 100)}%`;
+    if (hudBalanceLabel) {
+      const aPct = Math.round((1 - chuteBalance) * 100);
+      const bPct = 100 - aPct;
+      hudBalanceLabel.textContent = `${aPct} / ${bPct}`;
+    }
   }
 
   function spawnSpark(x, y, intensity) {
@@ -405,10 +425,22 @@
       charge = Math.max(0, charge - dt * 0.08);
     }
 
+    // Competing supply chutes: balance distribution with Q/E or buttons
+    if (keys.chuteA) chuteBalance = Math.max(0, chuteBalance - dt * 0.9);
+    if (keys.chuteB) chuteBalance = Math.min(1, chuteBalance + dt * 0.9);
+
+    const supplyInflow = (0.06 + contactQuality * 0.14) * dt;
+    const drainRate = (0.055 + (speed / 410) * 0.06) * dt;
+    chuteA = Math.max(0, Math.min(1, chuteA + supplyInflow * (1 - chuteBalance) * 2 - drainRate));
+    chuteB = Math.max(0, Math.min(1, chuteB + supplyInflow * chuteBalance * 2 - drainRate));
+    const supplyFactor = chuteA < 0.15 || chuteB < 0.15 ? 0.72 : 1;
+
     // Smooth horizontal movement with responsive acceleration & braking
     const slope = Math.sin(trackSlopeAngle(distance));
     const maxSpeed = surgeTimer > 0 ? 540 : 410;
-    const accel = keys.up ? (290 + 210 * contactQuality + (surgeTimer > 0 ? 220 : 0)) : 0;
+    const accel = keys.up
+      ? (290 + 210 * contactQuality + (surgeTimer > 0 ? 220 : 0)) * supplyFactor
+      : 0;
     const brake = keys.down ? 380 : 0;
 
     speed += (accel - brake - slope * 135) * dt;
@@ -1344,6 +1376,8 @@
     if (e.code === "KeyS" || e.code === "ArrowDown") keys.down = true;
     if (e.code === "KeyA" || e.code === "ArrowLeft") keys.left = true;
     if (e.code === "KeyD" || e.code === "ArrowRight") keys.right = true;
+    if (e.code === "KeyQ") keys.chuteA = true;
+    if (e.code === "KeyE") keys.chuteB = true;
     if (e.code === "Space") keys.space = true;
     if (e.code === "Escape" && (state === "playing" || state === "paused")) {
       setState(state === "playing" ? "paused" : "playing");
@@ -1355,6 +1389,8 @@
     if (e.code === "KeyS" || e.code === "ArrowDown") keys.down = false;
     if (e.code === "KeyA" || e.code === "ArrowLeft") keys.left = false;
     if (e.code === "KeyD" || e.code === "ArrowRight") keys.right = false;
+    if (e.code === "KeyQ") keys.chuteA = false;
+    if (e.code === "KeyE") keys.chuteB = false;
     if (e.code === "Space") keys.space = false;
   });
 
@@ -1373,6 +1409,18 @@
   });
 
   pauseBtn.addEventListener("click", () => setState("paused"));
+  if (chuteLeftBtn) {
+    chuteLeftBtn.addEventListener("click", () => {
+      chuteBalance = Math.max(0, chuteBalance - 0.15);
+      updateHUD();
+    });
+  }
+  if (chuteRightBtn) {
+    chuteRightBtn.addEventListener("click", () => {
+      chuteBalance = Math.min(1, chuteBalance + 0.15);
+      updateHUD();
+    });
+  }
   resumeBtn.addEventListener("click", () => setState("playing"));
   restartBtn.addEventListener("click", () => {
     resetRace();

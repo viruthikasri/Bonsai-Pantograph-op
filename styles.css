@@ -328,6 +328,57 @@ body {
   background: linear-gradient(90deg, var(--brass), var(--brass-bright));
 }
 
+.hud-chutes {
+  min-width: 148px;
+}
+
+.chute-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.chute-bars {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.meter-track.mini {
+  margin-top: 0;
+  height: 5px;
+}
+
+.meter-fill.chute-a {
+  background: linear-gradient(90deg, #2c5266, #4b839e);
+}
+
+.meter-fill.chute-b {
+  background: linear-gradient(90deg, #c8553d, #e07b5c);
+}
+
+.chute-btn {
+  appearance: none;
+  border: 1px solid rgba(35, 32, 27, 0.22);
+  background: rgba(255, 255, 255, 0.72);
+  color: var(--ink);
+  font-size: 0.68rem;
+  font-weight: 800;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  cursor: pointer;
+  line-height: 1;
+  padding: 0;
+}
+
+.chute-btn:hover {
+  background: #fffdf7;
+  border-color: var(--moss);
+}
+
 /* Modal */
 .modal-overlay {
   align-items: center;
