@@ -104,6 +104,41 @@
   const trees = [];
   const platforms = [];
   const decorations = [];
+  const blueprintPanels = [];
+
+  // Miniature blueprint patterns (normalized x,y in [0..1])
+  const BLUEPRINTS = [
+    {
+      name: "Pine Crest",
+      points: [
+        { x: 0.12, y: 0.78 },
+        { x: 0.34, y: 0.34 },
+        { x: 0.54, y: 0.60 },
+        { x: 0.74, y: 0.24 },
+        { x: 0.90, y: 0.66 },
+      ],
+    },
+    {
+      name: "Torii Arch",
+      points: [
+        { x: 0.14, y: 0.80 },
+        { x: 0.22, y: 0.28 },
+        { x: 0.50, y: 0.22 },
+        { x: 0.78, y: 0.28 },
+        { x: 0.86, y: 0.80 },
+      ],
+    },
+    {
+      name: "Lantern Peak",
+      points: [
+        { x: 0.12, y: 0.62 },
+        { x: 0.36, y: 0.24 },
+        { x: 0.52, y: 0.48 },
+        { x: 0.70, y: 0.20 },
+        { x: 0.88, y: 0.68 },
+      ],
+    },
+  ];
 
   function resize() {
     width = window.innerWidth;
@@ -151,6 +186,21 @@
         x: (i / decoCount) * track.length + (Math.random() * 90 - 45),
         type: decoTypes[i % decoTypes.length],
         scale: 0.8 + Math.random() * 0.45,
+      });
+    }
+
+    // Giant garden wall blueprint panels to trace with the pantograph
+    blueprintPanels.length = 0;
+    const bpCount = 3;
+    for (let i = 0; i < bpCount; i++) {
+      const pattern = BLUEPRINTS[i % BLUEPRINTS.length];
+      blueprintPanels.push({
+        startX: ((i + 0.12) / bpCount) * track.length + 120,
+        width: 260,
+        height: 112,
+        pattern,
+        traced: 0, // index of next target point to trace
+        completed: false,
       });
     }
 
@@ -354,6 +404,34 @@
       const screenX = distance - cameraX;
       const groundY = trackGroundY(distance);
       spawnSpark(screenX, groundY - 26 - armHeight, contactQuality);
+    }
+
+    // Check tracing against active blueprint target points on garden walls
+    const shoeWorldX = distance + (Math.sin(distance * 0.03) * 3.5 + armTrim * 0.25);
+    const shoeY = trackGroundY(distance) - 36 - armHeight;
+    for (const bp of blueprintPanels) {
+      if (bp.completed) continue;
+      let panelStart = bp.startX;
+      while (panelStart + bp.width < distance - track.length * 0.5) panelStart += track.length;
+      while (panelStart > distance + track.length * 0.5) panelStart -= track.length;
+
+      const baseY = trackGroundY(panelStart + bp.width * 0.5) - 56 - bp.height;
+      const pt = bp.pattern.points[bp.traced];
+      if (!pt) continue;
+      const tx = panelStart + pt.x * bp.width;
+      const ty = baseY + pt.y * bp.height;
+
+      const dx = shoeWorldX - tx;
+      const dy = shoeY - ty;
+      if (dx * dx + dy * dy < 38 * 38) {
+        bp.traced++;
+        charge = Math.min(1, charge + 0.12);
+        spawnSpark(tx - cameraX, ty, 1);
+        if (bp.traced >= bp.pattern.points.length) {
+          bp.completed = true;
+          charge = Math.min(1, charge + 0.25);
+        }
+      }
     }
 
     // Update sparks
@@ -656,11 +734,123 @@
     }
   }
 
+  function drawBlueprintWalls() {
+    const track = TRACKS[selectedTrackKey];
+
+    for (const bp of blueprintPanels) {
+      let wx = bp.startX;
+      while (wx + bp.width - cameraX < -100) wx += track.length;
+      while (wx - cameraX > width + 100) wx -= track.length;
+
+      const sx = wx - cameraX;
+      const baseY = trackGroundY(wx + bp.width * 0.5) - 56 - bp.height;
+
+      ctx.save();
+
+      // Giant garden wall blueprint board
+      ctx.fillStyle = bp.completed ? "rgba(79, 109, 69, 0.20)" : "rgba(38, 67, 84, 0.16)";
+      ctx.strokeStyle = bp.completed ? "rgba(79, 109, 69, 0.65)" : "rgba(44, 82, 102, 0.48)";
+      ctx.lineWidth = 2;
+      roundRect(ctx, sx, baseY, bp.width, bp.height, 8);
+      ctx.fill();
+      ctx.stroke();
+
+      // Blueprint reference grid
+      ctx.strokeStyle = "rgba(44, 82, 102, 0.16)";
+      ctx.lineWidth = 1;
+      for (let gx = 26; gx < bp.width; gx += 26) {
+        ctx.beginPath();
+        ctx.moveTo(sx + gx, baseY + 4);
+        ctx.lineTo(sx + gx, baseY + bp.height - 4);
+        ctx.stroke();
+      }
+      for (let gy = 22; gy < bp.height; gy += 22) {
+        ctx.beginPath();
+        ctx.moveTo(sx + 4, baseY + gy);
+        ctx.lineTo(sx + bp.width - 4, baseY + gy);
+        ctx.stroke();
+      }
+
+      // Pattern label
+      ctx.fillStyle = bp.completed ? "#2c4228" : "#2c5266";
+      ctx.font = "bold 9px ui-monospace, SFMono-Regular, Menlo, monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(
+        `BLUEPRINT: ${bp.pattern.name.toUpperCase()}${bp.completed ? " ✓" : ""}`,
+        sx + 10,
+        baseY + 13
+      );
+
+      // Connecting reference lines (dashed)
+      const pts = bp.pattern.points.map((p) => ({
+        x: sx + p.x * bp.width,
+        y: baseY + p.y * bp.height,
+      }));
+
+      ctx.strokeStyle = "rgba(44, 82, 102, 0.62)";
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath();
+      pts.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x, p.y);
+        else ctx.lineTo(p.x, p.y);
+      });
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Solid traced lines
+      if (bp.traced > 1) {
+        ctx.strokeStyle = bp.completed ? "#4f6d45" : "#d4b062";
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        for (let i = 0; i < Math.min(bp.traced, pts.length); i++) {
+          if (i === 0) ctx.moveTo(pts[i].x, pts[i].y);
+          else ctx.lineTo(pts[i].x, pts[i].y);
+        }
+        ctx.stroke();
+      }
+
+      // Target points
+      pts.forEach((p, idx) => {
+        const isDone = idx < bp.traced || bp.completed;
+        const isNext = idx === bp.traced && !bp.completed;
+
+        if (isNext) {
+          const pulse = 11 + Math.sin(worldTime * 6) * 3;
+          ctx.strokeStyle = "rgba(200, 85, 61, 0.65)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, pulse, 0, Math.PI * 2);
+          ctx.stroke();
+        }
+
+        ctx.fillStyle = isDone ? "#4f6d45" : isNext ? "#c8553d" : "#f6f1e6";
+        ctx.strokeStyle = isDone ? "#2c4228" : "#2c5266";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, 7.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = isDone || isNext ? "#fffaf2" : "#23201b";
+        ctx.font = "bold 8px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(isDone ? "✓" : String(idx + 1), p.x, p.y + 0.5);
+      });
+
+      ctx.restore();
+    }
+  }
+
   function drawTrackAndWire() {
     const track = TRACKS[selectedTrackKey];
 
     // Upper terraced garden wall
     drawTerraceWalls();
+
+    // Giant garden wall blueprint panels
+    drawBlueprintWalls();
 
     // Background bonsai trees on the upper terrace
     for (const tree of trees) {
