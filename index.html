@@ -60,6 +60,10 @@
             <button id="chuteRightBtn" class="chute-btn" type="button" title="Bias to Chute B (E)">B</button>
           </div>
         </div>
+        <div class="hud-card hud-audio" aria-label="Audio Controls">
+          <button id="muteBtn" class="chute-btn" type="button" aria-label="Toggle Mute" title="Mute / Unmute">♪</button>
+          <input id="volumeSlider" type="range" min="0" max="1" step="0.05" value="0.5" aria-label="Volume" />
+        </div>
         <button id="pauseBtn" class="icon-btn" type="button" aria-label="Pause Game">II</button>
       </div>
       <div class="level-progress-wrap" aria-label="Level Progress">
@@ -86,6 +90,7 @@
 
         <div class="cta-row">
           <button id="startBtn" class="primary-btn" type="button">Start Race</button>
+          <button id="instructionsBtn" class="secondary-btn" type="button">Instructions</button>
         </div>
 
         <div class="controls-strip" aria-label="Controls">
@@ -96,6 +101,22 @@
         </div>
       </section>
     </main>
+
+    <!-- Instructions Overlay -->
+    <div id="instructionsOverlay" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Instructions">
+      <div class="modal-card">
+        <h2>How to Play</h2>
+        <p class="modal-sub" style="text-align:left;line-height:1.55;">
+          <strong>Move:</strong> Hold <kbd>W</kbd>/<kbd>↑</kbd> to throttle and <kbd>S</kbd>/<kbd>↓</kbd> to brake past branch knots.<br />
+          <strong>Trace:</strong> Use your <strong>Mouse</strong> or <kbd>A</kbd>/<kbd>D</kbd> to guide the brass pantograph shoe through Blueprint targets <strong>[A]</strong> and <strong>[B]</strong>.<br />
+          <strong>Balance Chutes:</strong> Press <kbd>Q</kbd>/<kbd>E</kbd> (or click A/B) to keep both competing output chutes between 20% and 90%.<br />
+          <strong>Surge:</strong> Press <kbd>Space</kbd> when charged for a speed boost. <kbd>Esc</kbd> pauses anytime.
+        </p>
+        <div class="modal-actions">
+          <button id="closeInstructionsBtn" class="primary-btn" type="button">Got It</button>
+        </div>
+      </div>
+    </div>
 
     <!-- Pause Overlay -->
     <div id="pauseOverlay" class="overlay modal-overlay hidden" role="dialog" aria-modal="true" aria-label="Paused">

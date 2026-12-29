@@ -402,6 +402,20 @@ body {
   border-color: var(--moss);
 }
 
+.hud-audio {
+  flex-direction: row;
+  align-items: center;
+  gap: 6px;
+  min-width: auto;
+  padding: 6px 10px;
+}
+
+.hud-audio input[type="range"] {
+  width: 58px;
+  accent-color: var(--moss);
+  cursor: pointer;
+}
+
 /* Supply alert banner */
 .supply-alert {
   position: absolute;

@@ -21,10 +21,13 @@
   const hudBalanceLabel = document.getElementById("hudBalanceLabel");
   const chuteLeftBtn = document.getElementById("chuteLeftBtn");
   const chuteRightBtn = document.getElementById("chuteRightBtn");
+  const muteBtn = document.getElementById("muteBtn");
+  const volumeSlider = document.getElementById("volumeSlider");
   const supplyAlertEl = document.getElementById("supplyAlert");
   const tutorialBannerEl = document.getElementById("tutorialBanner");
 
   const titleOverlay = document.getElementById("titleOverlay");
+  const instructionsOverlay = document.getElementById("instructionsOverlay");
   const pauseOverlay = document.getElementById("pauseOverlay");
   const finishOverlay = document.getElementById("finishOverlay");
   const finalTimeEl = document.getElementById("finalTime");
@@ -34,6 +37,8 @@
   const finalObjectivesEl = document.getElementById("finalObjectives");
 
   const startBtn = document.getElementById("startBtn");
+  const instructionsBtn = document.getElementById("instructionsBtn");
+  const closeInstructionsBtn = document.getElementById("closeInstructionsBtn");
   const pauseBtn = document.getElementById("pauseBtn");
   const resumeBtn = document.getElementById("resumeBtn");
   const restartBtn = document.getElementById("restartBtn");
@@ -41,6 +46,75 @@
   const raceAgainBtn = document.getElementById("raceAgainBtn");
   const finishMenuBtn = document.getElementById("finishMenuBtn");
   const trackChips = Array.from(document.querySelectorAll(".track-chip"));
+
+  // Web Audio synthesizer for SFX + peaceful pentatonic background music
+  let audioCtx = null;
+  let masterGain = null;
+  let isMuted = false;
+  let volumeLevel = 0.5;
+  let musicTimer = null;
+  let musicStep = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      audioCtx = new AC();
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = isMuted ? 0 : volumeLevel;
+      masterGain.connect(audioCtx.destination);
+    }
+    if (audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+  }
+
+  function playTone(freq, duration, type = "sine", gainVal = 0.14) {
+    if (!audioCtx || !masterGain || isMuted) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, now);
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(gainVal, now + 0.015);
+    g.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    osc.connect(g);
+    g.connect(masterGain);
+    osc.start(now);
+    osc.stop(now + duration + 0.02);
+  }
+
+  function sfxTrace() {
+    playTone(587.33, 0.14, "triangle", 0.12); // D5
+  }
+
+  function sfxComplete() {
+    playTone(523.25, 0.22, "sine", 0.14); // C5
+    setTimeout(() => playTone(659.25, 0.24, "sine", 0.14), 70); // E5
+    setTimeout(() => playTone(783.99, 0.36, "triangle", 0.14), 140); // G5
+  }
+
+  function sfxCollision() {
+    playTone(115, 0.22, "sawtooth", 0.15);
+  }
+
+  function sfxSurge() {
+    playTone(329.63, 0.18, "triangle", 0.1);
+    setTimeout(() => playTone(493.88, 0.22, "sine", 0.1), 60);
+  }
+
+  function startMusic() {
+    ensureAudio();
+    if (musicTimer) return;
+    const scale = [261.63, 293.66, 329.63, 392.0, 440.0, 523.25];
+    musicTimer = setInterval(() => {
+      if (state !== "playing" || isMuted || !audioCtx) return;
+      const note = scale[(musicStep * 2 + (musicStep % 3)) % scale.length];
+      playTone(note, 0.55, "sine", 0.045);
+      musicStep++;
+    }, 680);
+  }
 
   // Track presets
   const TRACKS = {
@@ -513,6 +587,7 @@
     if (keys.space && charge > 0.28 && surgeTimer <= 0) {
       surgeTimer = 0.85;
       charge = Math.max(0, charge - 0.35);
+      sfxSurge();
     }
     if (surgeTimer > 0) surgeTimer = Math.max(0, surgeTimer - dt);
     if (slowTimer > 0) slowTimer = Math.max(0, slowTimer - dt);
@@ -582,6 +657,7 @@
         knot.cooldown = 1.8;
         slowTimer = 1.4;
         speed *= 0.52;
+        sfxCollision();
         spawnSpark(distance - cameraX + 20, trackGroundY(distance) - 10, 1);
       }
     }
@@ -630,9 +706,11 @@
           chuteB = Math.min(1, chuteB + 0.14);
         }
         spawnSpark(tx - cameraX, ty, 1);
+        sfxTrace();
         if (bp.traced >= bp.pattern.points.length) {
           bp.completed = true;
           charge = Math.min(1, charge + 0.25);
+          sfxComplete();
         }
       }
     }
@@ -1695,7 +1773,35 @@
   startBtn.addEventListener("click", () => {
     resetRace();
     setState("playing");
+    startMusic();
   });
+
+  if (instructionsBtn && instructionsOverlay) {
+    instructionsBtn.addEventListener("click", () => {
+      instructionsOverlay.classList.remove("hidden");
+    });
+  }
+  if (closeInstructionsBtn && instructionsOverlay) {
+    closeInstructionsBtn.addEventListener("click", () => {
+      instructionsOverlay.classList.add("hidden");
+    });
+  }
+
+  if (muteBtn) {
+    muteBtn.addEventListener("click", () => {
+      ensureAudio();
+      isMuted = !isMuted;
+      if (masterGain) masterGain.gain.value = isMuted ? 0 : volumeLevel;
+      muteBtn.textContent = isMuted ? "×" : "♪";
+    });
+  }
+  if (volumeSlider) {
+    volumeSlider.addEventListener("input", (e) => {
+      ensureAudio();
+      volumeLevel = parseFloat(e.target.value);
+      if (masterGain && !isMuted) masterGain.gain.value = volumeLevel;
+    });
+  }
 
   pauseBtn.addEventListener("click", () => setState("paused"));
   if (chuteLeftBtn) {
